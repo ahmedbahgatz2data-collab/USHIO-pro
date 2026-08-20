@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أداة طباعة منتجات Ushio LED</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 40px 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .card h1 {
+            color: #2c3e50;
+            font-size: 22px;
+            margin-bottom: 12px;
+        }
+
+        .card p {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 16px 24px;
+            background-color: #28a745;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .btn-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(40, 167, 69, 0.3);
+        }
+
+        .btn-action:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .status-box {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #888;
+        }
+
+        /* إخفاء الإطار الخلفي */
+        #ushioFrame {
+            width: 0;
+            height: 0;
+            border: none;
+            position: absolute;
+            visibility: hidden;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>طباعة قائمة منتجات Ushio LED</h1>
+        <p>اضغط على الزر أدناه لجلب جميع المنتجات تلقائياً وتجهيز ملف الـ PDF بحجم A0.</p>
+
+        <!-- زر واحد مباشر -->
+        <button id="ushioDirectBtn" class="btn-action">
+            ⚡ استخراج وتنزيل A0 PDF
+        </button>
+
+        <div id="statusText" class="status-box">
+            جاهز للتشغيل بضغطة واحدة.
+        </div>
+    </div>
+
+    <!-- إطار مستتر لعملية التحميل -->
+    <iframe id="ushioFrame"></iframe>
+
+    <script>
+        (function() {
+            const btn = document.getElementById('ushioDirectBtn');
+            const statusText = document.getElementById('statusText');
+            const iframe = document.getElementById('ushioFrame');
+
+            btn.addEventListener('click', function() {
+                btn.disabled = true;
+                btn.innerText = "⏳ جاري تحميل الصفحة والمنتجات...";
+                statusText.innerText = "جاري فتح الموقع وتوسيع كافة المنتجات بسرعة فائقة...";
+
+                // فتح الصفحة داخل الإطار
+                iframe.src = 'https://www.ushio.co.jp/en/led/products/';
+
+                iframe.onload = function() {
+                    try {
+                        const iframeWin = iframe.contentWindow;
+                        const iframeDoc = iframeWin.document;
+
+                        // 1. إضافة تنسيق A0
+                        let style = iframeDoc.createElement('style');
+                        style.innerHTML = '@media print { @page { size: A0 portrait; margin: 10mm; } body, table { page-break-inside: avoid !important; } }';
+                        iframeDoc.head.appendChild(style);
+
+                        // 2. السكربت التلقائي
+                        let d = 10;
+                        let i = iframeWin.setInterval(() => {
+                            let bS = iframeDoc.querySelector('#pagetop > main > section > div > div.mod-button.mod-button_480.mt60.js-product-more-button > button > span');
+                            let b = bS ? bS.closest('button') : iframeDoc.querySelector('.js-product-more-button button');
+
+                            if (b && b.offsetParent !== null && iframeWin.getComputedStyle(b).display !== 'none') {
+                                b.click();
+                            } else {
+                                iframeWin.clearInterval(i);
+                                statusText.innerText = "✅ تم جلب المنتجات! جاري فتح نافذة الطباعة...";
+                                
+                                setTimeout(() => {
+                                    iframeWin.print();
+                                    btn.disabled = false;
+                                    btn.innerText = "⚡ استخراج وتنزيل A0 PDF";
+                                    statusText.innerText = "جاهز للتشغيل بضغطة واحدة.";
+                                }, 1000);
+                            }
+                        }, d);
+
+                    } catch (e) {
+                        // في حال حظر الإطار أمنياً من المتصفح المحلي
+                        alert("تنبيه: لتشغيل الأداة عبر الـ iframe، يجب رفع الملف على خادم (Server/Hosting) أو استخدام إضافة تمكين CORS.");
+                        btn.disabled = false;
+                        btn.innerText = "⚡ استخراج وتنزيل A0 PDF";
+                        statusText.innerText = "حدث خطأ في صلاحيات المتصفح المحلي.";
+                    }
+                };
+            });
+        })();
+    </script>
+
+</body>
+</html>
